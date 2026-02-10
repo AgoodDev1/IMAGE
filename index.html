@@ -1,0 +1,1373 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Leviathan</title>
+    <style>
+      :root{
+        --bg-1:#03040a;
+        --bg-2:#06152a;
+        --accent:#00b0ff;
+        --accent-2:#0059b3;
+        --accent-bg: linear-gradient(135deg,var(--accent),var(--accent-2));
+        --glass: rgba(255,255,255,0.03);
+        --muted: rgba(255,255,255,0.6);
+        --shadow: 0 8px 30px rgba(2,8,23,0.7);
+        --ease: cubic-bezier(.2,.9,.25,1);
+
+        /* scrollbar / thumb fallbacks */
+        --scroll-track: rgba(255,255,255,0.03);
+        --scroll-thumb: #00a8f7;
+        --scroll-thumb-hover: #0089d1;
+      }
+
+      /* Light theme vars */
+      :root.light{
+        --bg-1:#f5f7fa;
+        --bg-2:#e9eef6;
+        --accent:#0077cc;
+        --accent-2:#0059b3;
+        --accent-bg: linear-gradient(135deg,var(--accent),var(--accent-2));
+        --glass: rgba(0,0,0,0.04);
+        --muted: rgba(0,0,0,0.6);
+        --shadow: 0 8px 30px rgba(2,8,23,0.06);
+        --scroll-track: rgba(2,8,23,0.04);
+        --scroll-thumb: #0077cc;
+        --scroll-thumb-hover: #0059b3;
+        color-scheme: light;
+        color: #021324;
+      }
+
+      /* base layout */
+      html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial;background:linear-gradient(180deg,var(--bg-1),var(--bg-2));color:#e8f4ff;overflow:hidden}
+      /* particles canvas sits behind UI */
+      #particles { position:fixed; inset:0; z-index:1; pointer-events:none; mix-blend-mode:screen; }
+
+      .app{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;height:100%}
+      .dock{width:min(1200px,96%);height:calc(100% - 48px);border-radius:16px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:var(--shadow);border:1px solid rgba(255,255,255,0.03);display:flex;overflow:hidden}
+
+      .sidebar{width:260px;background:linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.12));padding:20px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;border-right:1px solid rgba(255,255,255,0.02)}
+      .logo{display:flex;gap:12px;align-items:center}
+      .logo-mark{width:44px;height:44px;border-radius:10px;background:var(--accent-bg);display:flex;align-items:center;justify-content:center;color:#021324;font-weight:700;font-family:monospace}
+      .logo-text{font-size:18px;color:var(--muted)}
+      .logo-sub{font-size:12px;color:var(--muted)}
+
+      .nav{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+      .nav button{background:transparent;border:0;color:var(--muted);text-align:left;padding:12px 10px;border-radius:10px;font-size:14px;display:flex;gap:10px;align-items:center;cursor:pointer}
+      .nav button.active,.nav button:hover{background:linear-gradient(90deg, rgba(0,176,255,0.08), rgba(0,86,179,0.04));color:#cceeff;transform:translateX(4px)}
+
+      .main{flex:1;padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;position:relative}
+      .mast{display:flex;justify-content:space-between;align-items:center}
+      .title h1{margin:0;font-size:20px}
+      .title p{margin:0;color:var(--muted);font-size:13px}
+
+      .controls{display:flex;gap:12px;align-items:center}
+      .search{background:var(--glass);border:1px solid rgba(255,255,255,0.02);padding:8px 10px;border-radius:12px;display:flex;align-items:center;gap:8px;color:var(--muted);min-width:220px}
+      .search input{background:transparent;border:0;outline:0;color:inherit;width:200px;font-size:14px}
+
+      /* Landing */
+      .landing{flex:1;display:flex;align-items:center;justify-content:center;border-radius:12px;overflow:hidden;position:relative;background:#07121a}
+      .landing img{max-width:100%;max-height:100%;object-fit:cover;display:block;width:100%;height:100%}
+
+      /* Games */
+      .panel{flex:1;display:none;flex-direction:column;gap:12px;overflow:auto;padding-right:8px}
+      .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-top:6px;box-sizing:border-box;padding-bottom:12px}
+      .card{background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));border-radius:12px;padding:12px;box-sizing:border-box;min-height:140px;display:flex;flex-direction:column;gap:8px;transition:transform 260ms var(--ease);cursor:pointer;border:1px solid rgba(255,255,255,0.02);position:relative;overflow:hidden}
+      .card:hover{transform:translateY(-6px)}
+      .thumb{width:100%;aspect-ratio:1/1;border-radius:10px;background:linear-gradient(180deg, rgba(0,176,255,0.06), rgba(0,86,179,0.04));overflow:hidden;position:relative;border:1px solid rgba(255,255,255,0.02)}
+      .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+      .game-title{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+
+      /* Play button: sleek, gradient, accessible */
+      .play{
+        background:var(--accent-bg);
+        color:#021324;
+        padding:8px 12px;
+        border-radius:10px;
+        border:0;
+        cursor:pointer;
+        font-weight:700;
+        box-shadow: 0 8px 24px rgba(0,176,255,0.10);
+        transition:transform 180ms var(--ease), box-shadow 180ms var(--ease), opacity 160ms var(--ease);
+        min-width:80px;
+        text-align:center;
+      }
+      .play:hover{ transform: translateY(-3px); box-shadow: 0 14px 40px rgba(0,176,255,0.14); }
+      .play:active{ transform: translateY(-1px) scale(0.995); }
+      .play:focus{ outline: 3px solid rgba(0,176,255,0.14); outline-offset: 2px; }
+
+      /* Overlay player + variants */
+      .player{position:fixed;inset:0;background:linear-gradient(180deg, rgba(2,8,23,0.95), rgba(0,8,20,0.98));display:flex;align-items:center;justify-content:center;z-index:999;padding:18px;box-sizing:border-box;opacity:0;pointer-events:none;transform:scale(0.995);transition:opacity 240ms var(--ease), transform 240ms var(--ease)}
+      .player.active{opacity:1;pointer-events:auto;transform:scale(1)}
+      .player-inner{width:100%;height:100%;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 30px 80px rgba(0,0,0,0.8);border:1px solid rgba(255,255,255,0.03);background:#000;display:flex;flex-direction:column}
+      #frameHost{width:100%;flex:1;min-height:420px;display:flex;flex-direction:column;position:relative}
+      .player-iframe{width:100%;height:100%;border:0;display:block;flex:1}
+      .player-loading{position:absolute;inset:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--muted);z-index:10;background:linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.45));border-radius:8px;padding:12px;box-sizing:border-box}
+      .player-loading button{padding:8px 10px;border-radius:8px;border:0;background:rgba(255,255,255,0.04);color:var(--muted);cursor:pointer}
+      .fnf-versions{width:100%;display:flex;flex-direction:column;gap:8px;padding:8px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-top:1px solid rgba(255,255,255,0.02);box-sizing:border-box;max-height:220px;overflow:auto}
+      .fnf-versions button{width:100%;text-align:left;padding:10px 12px;border-radius:8px;border:0;background: rgba(255,255,255,0.03);color: var(--muted);cursor:pointer}
+      .fnf-versions button.original{background:var(--accent-bg);color:#021324;font-weight:700}
+      .fnf-versions .fnf-go-back{background:linear-gradient(90deg, rgba(0,176,255,0.12), rgba(0,86,179,0.06));color:#dff6ff;font-weight:700}
+
+      .return-btn{position:absolute;top:12px;left:12px;z-index:12;background:linear-gradient(90deg, rgba(0,176,255,0.08), rgba(0,86,179,0.04));color:#bfeaff;border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+      .fs-btn{position:absolute;top:12px;right:12px;z-index:12;background:linear-gradient(90deg, rgba(0,176,255,0.06), rgba(0,86,179,0.03));color:#bfeaff;border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+
+      .no-results{padding:18px;border-radius:10px;background:rgba(255,255,255,0.02);color:var(--muted);text-align:center;margin-top:12px}
+
+      /* settings */
+      .settings-panel{display:none;flex-direction:column;gap:12px;padding:12px 6px}
+      .setting-row{display:flex;gap:12px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+      .label{width:140px;color:var(--muted);font-size:14px}
+      .swatches{display:flex;gap:8px}
+      .swatch{width:28px;height:28px;border-radius:6px;border:1px solid rgba(255,255,255,0.03);cursor:pointer}
+      .small{padding:8px 10px;border-radius:8px;border:0;cursor:pointer;background:rgba(255,255,255,0.03);color:#e8f4ff}
+
+      /* proxy extra controls */
+      .proxy-controls{width:100%;display:flex;gap:8px;align-items:center;justify-content:flex-start;padding:12px;box-sizing:border-box}
+      .proxy-row{width:100%;display:flex;gap:8px;align-items:center;justify-content:flex-start}
+      .proxy-transparent{
+        background:transparent;
+        border:1px dashed rgba(255,255,255,0.06);
+        color:var(--muted);
+        padding:10px 12px;
+        border-radius:10px;
+        cursor:pointer;
+        min-width:160px;
+        text-align:center;
+        transition:background 160ms,var(--ease);
+      }
+      .proxy-transparent:hover{ background: rgba(255,255,255,0.02); color: #e8f4ff; }
+
+      /* slim scrollbar styles (webkit + firefox fallback) */
+      ::-webkit-scrollbar{ width:10px; height:10px; }
+      ::-webkit-scrollbar-track{ background: transparent; }
+      ::-webkit-scrollbar-thumb{
+        background: linear-gradient(180deg, var(--accent), var(--accent-2));
+        border-radius:10px;
+        border:2px solid transparent;
+        background-clip: padding-box;
+      }
+      ::-webkit-scrollbar-thumb:hover{
+        background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      }
+
+      /* Firefox */
+      * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+
+      .panel, .grid, .fnf-versions, .sidebar, body {
+        scrollbar-gutter: stable;
+      }
+
+      /* responsive */
+      @media (max-width:880px){
+        .dock{flex-direction:column}
+        .sidebar{width:100%;display:flex;flex-direction:row;gap:8px;padding:12px;overflow:auto}
+        .main{padding:12px}
+        .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Particles canvas -->
+    <canvas id="particles" aria-hidden="true"></canvas>
+
+    <div class="app" role="application" aria-label="Leviathan Game Hub">
+      <div class="dock" role="region" aria-describedby="hub-desc">
+        <aside class="sidebar" role="navigation" aria-label="Main navigation">
+          <div class="logo" title="Leviathan">
+            <div class="logo-mark" id="logoMark">
+              <img id="logoImg" src="https://i.postimg.cc/0MG5VfCt/LEVIATHAN-removebg-preview.png" alt="Logo placeholder" width="45px" height="auto">
+            </div>
+
+            <div>
+              <div class="logo-text">Leviathan</div>
+              <div class="logo-sub">Game Hub • Dark Edition</div>
+            </div>
+          </div>
+
+          <nav class="nav" aria-label="Tabs">
+            <button id="tab-landing" data-target="landing" class="active" aria-pressed="true">Landing</button>
+            <button id="tab-games" data-target="games" aria-pressed="false">Games</button>
+            <button id="tab-settings" data-target="settings" aria-pressed="false">Settings</button>
+            <button id="tab-hosts" data-target="hosts" aria-pressed="false">Hosts & Proxies</button>
+          </nav>
+
+          <div style="flex:1" role="presentation"></div>
+
+          <div class="footer" style="font-size:13px;color:var(--muted)">
+            <div>Signed in: <strong>local</strong></div>
+            <div style="margin-top:8px">Built for Google Apps Script</div>
+          </div>
+        </aside>
+
+        <main class="main" role="main">
+          <div class="mast">
+            <div class="title">
+              <h1>Leviathan</h1>
+              <p id="hub-desc"></p>
+              <script>
+                (function(){
+                  const messages = [
+                    "mason made this one",
+                    "dave made this one",
+                    "leviathan on top",
+                    "leviathan's prime was crazy"
+                  ];
+                  const el = document.getElementById('hub-desc');
+                  if (el) el.textContent = messages[Math.floor(Math.random() * messages.length)];
+                })();
+              </script>
+            </div>
+
+            <div class="controls" role="region" aria-label="Controls">
+              <div class="search" title="Search games">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.5"/></svg>
+                <input id="search" placeholder="Search games (name or tag)..." type="search" aria-label="Search games">
+              </div>
+            </div>
+          </div>
+
+          <!-- Landing (default visible) -->
+          <section id="panel-landing" class="landing" role="region" aria-label="Landing">
+            <img id="landingImage" src="https://i.ibb.co/YF1c37Kx/Screenshot-2025-12-19-163309.png" alt="Landing" />
+          </section>
+
+          <!-- Games panel -->
+          <section id="panel-games" class="panel" role="region" aria-label="Games list">
+            <div class="grid" id="gamesGrid">
+              <!-- Request a Game! (first) -->
+              <div class="card" data-title="Request a Game!" data-tags="request,form" data-url="https://forms.gle/TCWbZ74uEzBpwxu87">
+                <div class="thumb"><img src="https://www.gstatic.com/images/branding/product/2x/forms_2020q4_48dp.png" alt="Request a Game"></div>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <div class="game-title">Request a Game!</div>
+                  <div class="meta"><div style="color:var(--muted)">Open form</div>
+                    <button class="play" data-url="https://forms.gle/TCWbZ74uEzBpwxu87" data-title="Request a Game!">Play</button>
+                  </div>
+                </div>
+              </div>
+
+<!-- A Dance of Fire and Ice -->
+<div class="card" data-title="A Dance of Fire and Ice" data-tags="rhythm,music" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/59.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/59.png" alt="A Dance of Fire and Ice banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">A Dance of Fire and Ice</div>
+    <div class="meta">
+      <div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/59.html" data-title="A Dance of Fire and Ice">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Baldi's Basics (466) -->
+<div class="card" data-title="Baldi's Basics (466)" data-tags="baldi,educational" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/466.html">
+  <div class="thumb"><img src="https://is2-ssl.mzstatic.com/image/thumb/Purple123/v4/9a/2c/dc/9a2cdc52-a3ce-35f7-67cd-93f97546a3dd/source/512x512bb.jpg" alt="Baldi banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Baldi's Basics (466)</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/466.html" data-title="Baldi's Basics (466)">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Basketball Stars -->
+<div class="card" data-title="Basketball Stars" data-tags="sports,basketball" data-url="https://yoyo.interluxvs.com/storage/ag/g/basketball-stars/">
+  <div class="thumb"><img src="https://yoyo.interluxvs.com/storage/ag/g/basketball-stars/assets/images/basketball-stars.png" alt="Basketball Stars banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Basketball Stars</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/storage/ag/g/basketball-stars/" data-title="Basketball Stars">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bendy & the Ink Machine -->
+<div class="card" data-title="Bendy &amp; the Ink Machine" data-tags="horror,adventure" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/215.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/215.png" alt="Bendy & the Ink Machine banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Bendy &amp; the Ink Machine</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/215.html" data-title="Bendy &amp; the Ink Machine">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- BitLife -->
+<div class="card" data-title="BitLife" data-tags="sim,life" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/70.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/70.png" alt="BitLife banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">BitLife</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/70.html" data-title="BitLife">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Block Blast -->
+<div class="card" data-title="Block Blast" data-tags="puzzle,arcade" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/6.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/6.png" alt="Block Blast banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Block Blast</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/6.html" data-title="Block Blast">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Buckshot Roulette -->
+<div class="card" data-title="Buckshot Roulette" data-tags="shooter,arcade" data-url="https://yoyo.interluxvs.com/storage/ag/g2/buckshot-roullete/">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/genizy/web-port@main/buckshot-roulette/buckshot-roulette.icon.png" alt="Buckshot Roulette banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Buckshot Roulette</div>
+    <div class="meta">
+      <div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/storage/ag/g2/buckshot-roullete/" data-title="Buckshot Roulette">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clash (Ripoff) -->
+<div class="card" data-title="Clash (Ripoff)" data-tags="strategy,clash" data-url="https://yoyo.interluxvs.com/storage/ag/g/clash-royale/">
+  <div class="thumb"><img src="https://yoyo.interluxvs.com/storage/images/main/clash.jpeg" alt="Clash banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Clash (Ripoff)</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/storage/ag/g/clash-royale/" data-title="Clash (Ripoff)">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cookie Clicker -->
+<div class="card" data-title="Cookie Clicker" data-tags="idle,clicker" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/82-aa.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/82.png" alt="Cookie Clicker banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Cookie Clicker</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/82-aa.html" data-title="Cookie Clicker">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Crazy Cattle -->
+<div class="card" data-title="Crazy Cattle" data-tags="arcade,cattle" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/164-temp2.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/164.png" alt="Crazy Cattle banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Crazy Cattle</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/164-temp2.html" data-title="Crazy Cattle">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cuphead -->
+<div class="card" data-title="Cuphead" data-tags="run-n-gun,platformer" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/465.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/465.png" alt="Cuphead banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Cuphead</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/465.html" data-title="Cuphead">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fnaf (Series) -->
+<div class="card" data-title="Fnaf" data-tags="fnaf,horror" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/38.html" data-variants="fnaf">
+  <div class="thumb"><img src="https://i.postimg.cc/LJjt3d1W/Untitled-design-(2).png" alt="Fnaf banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Fnaf (Series)</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/38.html" data-title="Fnaf" data-variants="fnaf">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Friday Night Funkin -->
+<div class="card" data-title="Friday Night Funkin" data-tags="fnf,music,rhythm" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/8-a.html" data-variants="fnf">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/8.png" alt="FNF banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Friday Night Funkin</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/8-a.html" data-title="Friday Night Funkin" data-variants="fnf">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Geometry Dash Lite -->
+<div class="card" data-title="Geometry Dash Lite" data-tags="platformer,arcade" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/27.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/27.png" alt="Geometry Dash Lite banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Geometry Dash Lite</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/27.html" data-title="Geometry Dash Lite">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Granny -->
+<div class="card" data-title="Granny" data-tags="horror,escape" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/90.html" data-variants="granny">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/90.png" alt="Granny banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Granny</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/90.html" data-title="Granny" data-variants="granny">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hollow Knight -->
+<div class="card" data-title="Hollow Knight" data-tags="metroidvania,platformer" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/468-a.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/468.png" alt="Hollow Knight banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Hollow Knight</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/468-a.html" data-title="Hollow Knight">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Kindergarten -->
+<div class="card" data-title="Kindergarten" data-tags="horror,adventure" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/445.html" data-variants="kindergarten">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/445.png" alt="Kindergarten banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Kindergarten</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/445.html" data-title="Kindergarten" data-variants="kindergarten">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Omori -->
+<div class="card" data-title="Omori" data-tags="rpg,story" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/427-z.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/427.png" alt="Omori banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Omori</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/427-z.html" data-title="Omori">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Paper Io 2 -->
+<div class="card" data-title="Paper Io 2" data-tags="io,multiplayer" data-url="https://yoyo.interluxvs.com/storage/ag/g/paperio2/">
+  <div class="thumb"><img src="https://yoyo.interluxvs.com/storage/images/main/paper2.jpg" alt="Paper Io 2 banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Paper Io 2</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/storage/ag/g/paperio2/" data-title="Paper Io 2">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pokemon Emerald -->
+<div class="card" data-title="Pokemon Emerald" data-tags="pokemon,gba" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/506.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/506.png" alt="Pokemon Emerald banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Pokemon Emerald</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/506.html" data-title="Pokemon Emerald">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pokemon Ruby -->
+<div class="card" data-title="Pokemon Ruby" data-tags="pokemon,gba" data-url="https://yoyo.interluxvs.com/storage/ag/g/pokemongames/pokemonruby/">
+  <div class="thumb"><img src="https://yoyo.interluxvs.com/storage/ag/g/pokemongames/pokemonruby/pokemon%20ruby.jpeg" alt="Pokemon Ruby banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Pokemon Ruby</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/storage/ag/g/pokemongames/pokemonruby/" data-title="Pokemon Ruby">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Retro Bowl -->
+<div class="card" data-title="Retro Bowl" data-tags="sports,football" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/33.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/33.png" alt="Retro Bowl banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Retro Bowl</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/33.html" data-title="Retro Bowl">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Slope -->
+<div class="card" data-title="Slope" data-tags="slope,runner,3d" data-url="https://yoyo.interluxvs.com/storage/ag/g/slope/" data-variants="slope">
+  <div class="thumb"><img src="https://yoyo.interluxvs.com/storage/ag/g/slope/IMG_5256.jpeg" alt="Slope banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Slope</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/storage/ag/g/slope/" data-title="Slope" data-variants="slope">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Snow Rider 3D -->
+<div class="card" data-title="Snow Rider 3D" data-tags="racing,3d" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/119.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/119.png" alt="Snow Rider 3D banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Snow Rider 3D</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/119.html" data-title="Snow Rider 3D">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stickman Hook -->
+<div class="card" data-title="Stickman Hook" data-tags="physics,arcade" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/11.html">
+  <div class="thumb"><img src="https://play-lh.googleusercontent.com/yXqBI1Vb1b-xjwmXLE2T7FQbgHIxfvjze1b6jO2aLHfy8Y8ta7NFSEVqZoPHtM2Ajyrl=w240-h480-rw" alt="Stickman Hook banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Stickman Hook</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/11.html" data-title="Stickman Hook">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Subway Surfers -->
+<div class="card" data-title="Subway Surfers" data-tags="endless,runner" data-url="https://yoyo.interluxvs.com/storage/ag/g2/subway-surfers/">
+  <div class="thumb"><img src="https://yoyo.interluxvs.com/storage/images/main3/subwaysurfers.png" alt="Subway Surfers banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Subway Surfers</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/storage/ag/g2/subway-surfers/" data-title="Subway Surfers">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Super Mario 64 -->
+<div class="card" data-title="Super Mario 64" data-tags="platformer,n64" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/588.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/588.png" alt="Super Mario 64 banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Super Mario 64</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/588.html" data-title="Super Mario 64">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tanuki Sunset -->
+<div class="card" data-title="Tanuki Sunset" data-tags="platformer,action" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/305.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/305.png" alt="Tanuki Sunset banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Tanuki Sunset</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/305.html" data-title="Tanuki Sunset">Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ultrakill -->
+<div class="card" data-title="Ultrakill" data-tags="fps,retro" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/196-fixed.html">
+  <div class="thumb"><img src="https://cdn.jsdelivr.net/gh/gn-math/covers@main/196.png" alt="Ultrakill banner"></div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Ultrakill</div>
+    <div class="meta"><div style="color:var(--muted)">Free Web Play</div>
+      <button class="play" data-url="https://yoyo.interluxvs.com/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/196-fixed.html" data-title="Ultrakill">Play</button>
+    </div>
+  </div>
+</div>
+<!-- ... -->
+
+            </div>
+            <div id="noResults" class="no-results" style="display:none">No games found for that search.</div>
+          </section>
+
+          <!-- Settings panel -->
+          <section id="panel-settings" class="settings-panel" role="region" aria-label="Settings">
+            <div class="setting-row">
+              <div class="label">Background primary</div>
+              <input type="color" id="bg1" value="#03040a" aria-label="Primary background color">
+              <div class="label">Background secondary</div>
+              <input type="color" id="bg2" value="#06152a" aria-label="Secondary background color">
+            </div>
+
+            <div class="setting-row">
+              <div class="label">Accent primary</div>
+              <input type="color" id="accent1" value="#00b0ff" aria-label="Accent primary">
+              <div class="label">Accent secondary</div>
+              <input type="color" id="accent2" value="#0059b3" aria-label="Accent secondary">
+            </div>
+
+            <div class="setting-row">
+              <div class="label">Theme</div>
+              <label style="display:flex;gap:8px;align-items:center">
+                <input type="checkbox" id="themeToggle" aria-label="Toggle light theme">
+                <span style="color:var(--muted)">Light mode</span>
+              </label>
+
+              <div class="label">Use gradient</div>
+              <input type="checkbox" id="gradientToggle" checked aria-label="Use gradient">
+              <div class="label">Particles</div>
+              <button id="toggleParticles" class="small">Particles: On</button>
+            </div>
+
+            <div class="setting-row">
+              <div class="label">Preset palettes</div>
+              <div class="swatches">
+                <div class="swatch" data-p1="#00b0ff" data-p2="#0059b3" style="background:linear-gradient(135deg,#00b0ff,#0059b3)"></div>
+                <div class="swatch" data-p1="#ff6b6b" data-p2="#ffd166" style="background:linear-gradient(135deg,#ff6b6b,#ffd166)"></div>
+                <div class="swatch" data-p1="#d633ff" data-p2="#00ffd5" style="background:linear-gradient(135deg,#d633ff,#00ffd5)"></div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="label">Import bg image</div>
+              <input id="bgFile" type="file" accept="image/*,image/gif">
+              <button class="small" id="useBg">Use uploaded</button>
+            </div>
+          </section>
+
+          <!-- Hosts & Proxies panel (fused) -->
+          <section id="panel-hosts" class="panel" role="region" aria-label="Hosts & Proxies">
+            <div style="display:flex;align-items:flex-start;justify-content:center;height:100%;padding:12px;box-sizing:border-box">
+              <div id="hostsHost" style="width:100%;max-width:1100px;height:100%;display:flex;flex-direction:column;gap:12px;align-items:stretch;justify-content:flex-start;padding:12px;box-sizing:border-box;border-radius:8px;overflow:auto;">
+
+                <div class="card" data-title="Pete Proxy" data-url="https://yoyo.interluxvs.com/static/">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="game-title">Pete Proxy</div>
+    <div class="meta"><div style="color:var(--muted)">Proxy</div>
+      <button id="transparentPeteAlt" class="play" data-url="https://yoyo.interluxvs.com/static/" data-title="Pete Proxy">Open</button>
+    </div>
+  </div>
+</div>
+
+                  <!-- BOREDOM (replaces Demon) -->
+                  <div class="card" data-title="BOREDOM" data-url="https://playernation.canalspa.cl/">
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                      <div class="game-title">BOREDOM</div>
+                      <div class="meta"><div style="color:var(--muted)">Alt Host</div>
+                        <button id="hostDemon" class="play" data-url="https://playernation.canalspa.cl/" data-title="BOREDOM">Open</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Platinum Proxy (replaces Red's Corner) -->
+                  <div class="card" data-title="Platinum Proxy" data-url="https://platinum.sylomc.net.cdn.cloudflare.net/@">
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                      <div class="game-title">Platinum Proxy</div>
+                      <div class="meta"><div style="color:var(--muted)">Alt Host</div>
+                        <button id="hostReds" class="play" data-url="https://platinum.sylomc.net.cdn.cloudflare.net/@" data-title="Platinum Proxy">Open</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Equinnox (replaces Fern) -->
+                  <div class="card" data-title="Equinnox" data-url="https://mathworks.kennesawcommons.com/">
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                      <div class="game-title">Equinnox</div>
+                      <div class="meta"><div style="color:var(--muted)">Alt Host</div>
+                        <button id="hostFern" class="play" data-url="https://mathworks.kennesawcommons.com/" data-title="Equinnox">Open</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Gn Math -->
+                  <div class="card" data-title="Gn Math" data-url="https://s3.amazonaws.com/prageru-server/mathematics.html">
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                      <div class="game-title">Gn Math</div>
+                      <div class="meta"><div style="color:var(--muted)">Alt Host</div>
+                        <button id="hostGnMath" class="play" data-url="https://s3.amazonaws.com/prageru-server/mathematics.html" data-title="Gn Math">Open</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Vapor -->
+                  <div class="card" data-title="Vapor" data-url="https://nahidontneed.help/">
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                      <div class="game-title">Vapor</div>
+                      <div class="meta"><div style="color:var(--muted)">Proxy</div>
+                        <button id="hostVoid" class="play" data-url="https://nahidontneed.help/" data-title="Vapor">Open</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Petezah Lite -->
+                  <div class="card" data-title="Petezah Lite" data-url="https://script.google.com/macros/s/AKfycbzvtideBfZk06tS34b7Y2K_VNsB_XdG7l7j9fEtEhRKFzIQjjEzBVhnjoT48RfHvtrvdQ/exec">
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                      <div class="game-title">Petezah Lite</div>
+                      <div class="meta"><div style="color:var(--muted)">Proxy</div>
+                        <button id="hostPetezah" class="play" data-url="https://script.google.com/macros/s/AKfycbzvtideBfZk06tS34b7Y2K_VNsB_XdG7l7j9fEtEhRKFzIQjjEzBVhnjoT48RfHvtrvdQ/exec" data-title="Petezah Lite">Open</button>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+
+                <!-- injected iframe will appear below when button clicked -->
+              </div>
+            </div>
+          </section>
+
+          <!-- overlay player -->
+          <div id="player" class="player" role="dialog" aria-modal="true" aria-hidden="true">
+            <div class="player-inner" role="document">
+              <button class="return-btn" id="returnBtn" title="Return to hub">Return</button>
+              <button id="fsBtn" class="fs-btn" title="Toggle fullscreen">Fullscreen</button>
+
+              <div id="frameHost"><!-- iframe injected here, variants under it --></div>
+
+              <div id="fnfVersions" class="fnf-versions" style="display:none" aria-hidden="true"></div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        /*******************************
+         * Particles
+         *******************************/
+        const canvas = document.getElementById('particles');
+        const ctx = (canvas && canvas.getContext) ? canvas.getContext('2d') : null;
+        let particlesEnabled = true;
+        let particles = [];
+        function resizeCanvas() {
+          if (!canvas) return;
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+        function initParticles(count = 80) {
+          if (!canvas) return;
+          particles = [];
+          for (let i=0;i<count;i++){
+            particles.push({
+              x: Math.random()*canvas.width,
+              y: Math.random()*canvas.height,
+              r: Math.random()*1.8 + 0.6,
+              vx: (Math.random()-0.5)*0.3,
+              vy: (Math.random()-0.5)*0.3,
+              alpha: Math.random()*0.6 + 0.2
+            });
+          }
+        }
+        function drawParticles(){
+          if(!ctx || !canvas) return;
+          ctx.clearRect(0,0,canvas.width,canvas.height);
+          if(!particlesEnabled) return;
+          for(const p of particles){
+            p.x += p.vx; p.y += p.vy;
+            if(p.x < 0) p.x = canvas.width;
+            if(p.x > canvas.width) p.x = 0;
+            if(p.y < 0) p.y = canvas.height;
+            if(p.y > canvas.height) p.y = 0;
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+        let particleAnim;
+        function startParticles(){
+          cancelAnimationFrame(particleAnim);
+          function loop(){
+            drawParticles();
+            particleAnim = requestAnimationFrame(loop);
+          }
+          loop();
+        }
+        function stopParticles(){
+          cancelAnimationFrame(particleAnim);
+          if(ctx && canvas) ctx.clearRect(0,0,canvas.width,canvas.height);
+        }
+        window.addEventListener('resize', ()=> {
+          resizeCanvas();
+          initParticles(80);
+        });
+        resizeCanvas();
+        initParticles(80);
+        startParticles();
+
+        /*******************************
+         * Tabs
+         *******************************/
+        const tabs = Array.from(document.querySelectorAll('.nav button[data-target]'));
+        const panels = {
+          landing: document.getElementById('panel-landing'),
+          games: document.getElementById('panel-games'),
+          settings: document.getElementById('panel-settings'),
+          hosts: document.getElementById('panel-hosts')
+        };
+
+        function clearActiveTabs(){
+          tabs.forEach(b=>{
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed','false');
+          });
+        }
+        function hideAllPanels(){
+          Object.values(panels).forEach(p=>{
+            if(p) p.style.display = 'none';
+          });
+        }
+
+        window.showTab = function(name){
+          hideAllPanels();
+          clearActiveTabs();
+          const btn = tabs.find(t => t.dataset.target === name);
+          if(btn){ btn.classList.add('active'); btn.setAttribute('aria-pressed','true'); }
+          const panel = panels[name];
+          if(panel) panel.style.display = 'flex';
+          setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+        };
+
+        tabs.forEach(t=>{
+          t.addEventListener('click', ()=> {
+            const target = t.dataset.target;
+            window.showTab(target);
+          });
+        });
+
+        window.showTab('landing');
+
+        /*******************************
+         * Settings controls (color, theme, particles)
+         *******************************/
+        const bg1 = document.getElementById('bg1');
+        const bg2 = document.getElementById('bg2');
+        const accent1 = document.getElementById('accent1');
+        const accent2 = document.getElementById('accent2');
+        const gradientToggle = document.getElementById('gradientToggle');
+        const themeToggle = document.getElementById('themeToggle');
+
+        function applyBgColors(){
+          const a = bg1 ? bg1.value : '#03040a';
+          const b = bg2 ? bg2.value : '#06152a';
+          document.documentElement.style.setProperty('--bg-1', a);
+          document.documentElement.style.setProperty('--bg-2', b);
+        }
+        function applyAccents(){
+          const a = accent1 ? accent1.value : '#00b0ff';
+          const b = accent2 ? accent2.value : '#0059b3';
+          if(gradientToggle && gradientToggle.checked){
+            document.documentElement.style.setProperty('--accent-bg', `linear-gradient(135deg,${a},${b})`);
+          } else {
+            document.documentElement.style.setProperty('--accent-bg', a);
+          }
+          document.documentElement.style.setProperty('--scroll-thumb', a);
+          document.documentElement.style.setProperty('--scroll-thumb-hover', b);
+        }
+        if(bg1) bg1.addEventListener('input', applyBgColors);
+        if(bg2) bg2.addEventListener('input', applyBgColors);
+        if(accent1) accent1.addEventListener('input', applyAccents);
+        if(accent2) accent2.addEventListener('input', applyAccents);
+        if(gradientToggle) gradientToggle.addEventListener('change', applyAccents);
+        applyBgColors();
+        applyAccents();
+
+        function applyTheme(){
+          if(themeToggle && themeToggle.checked){
+            document.documentElement.classList.add('light');
+            document.body.style.color = getComputedStyle(document.documentElement).color || '#021324';
+          } else {
+            document.documentElement.classList.remove('light');
+            document.body.style.color = '';
+          }
+        }
+        if(themeToggle) themeToggle.addEventListener('change', applyTheme);
+        applyTheme();
+
+        // preset swatches
+        document.querySelectorAll('.swatch').forEach(s=>{
+          s.addEventListener('click', ()=> {
+            const p1 = s.dataset.p1, p2 = s.dataset.p2;
+            if(p1 && p2){
+              if(bg1) bg1.value = p1;
+              if(bg2) bg2.value = p2;
+              applyBgColors();
+              if(accent1) accent1.value = p1;
+              if(accent2) accent2.value = p2;
+              applyAccents();
+            }
+          });
+        });
+
+        // background upload (landing preview)
+        let uploadedBgUrl = null;
+        const bgFile = document.getElementById('bgFile');
+        const useBgBtn = document.getElementById('useBg');
+        if(bgFile){
+          bgFile.addEventListener('change', (e)=>{
+            const f = e.target && e.target.files && e.target.files[0];
+            if(!f) return;
+            if (uploadedBgUrl && uploadedBgUrl.startsWith('blob:')) {
+              try { URL.revokeObjectURL(uploadedBgUrl); } catch(_) {}
+            }
+            const url = URL.createObjectURL(f);
+            uploadedBgUrl = url;
+            if(landingImg && url) landingImg.src = url;
+          });
+        }
+        if(useBgBtn){
+          useBgBtn.addEventListener('click', ()=>{
+            if(!uploadedBgUrl) return alert('Please select a file first.');
+            document.documentElement.style.setProperty('--bg-1','transparent');
+            document.documentElement.style.setProperty('--bg-2','transparent');
+            document.body.style.backgroundImage = `url(${uploadedBgUrl})`;
+            document.body.style.backgroundSize = 'cover';
+            document.body.style.backgroundPosition = 'center';
+          });
+        }
+
+        // particles toggle
+        const toggleParticlesBtn = document.getElementById('toggleParticles');
+        if(toggleParticlesBtn){
+          toggleParticlesBtn.addEventListener('click', ()=> {
+            particlesEnabled = !particlesEnabled;
+            if(particlesEnabled) startParticles(); else stopParticles();
+            toggleParticlesBtn.textContent = particlesEnabled ? 'Particles: On' : 'Particles: Off';
+          });
+        }
+
+        /*******************************
+         * Search filter
+         *******************************/
+        const searchInput = document.getElementById('search');
+        const gamesGrid = document.getElementById('gamesGrid');
+        function filterGames(){
+          const q = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+          if(!gamesGrid) return;
+          const cards = Array.from(gamesGrid.querySelectorAll('.card'));
+          let anyVisible = false;
+          cards.forEach(card=>{
+            const title = (card.dataset.title||'').toLowerCase();
+            const tags = (card.dataset.tags||'').toLowerCase();
+            const match = !q || title.includes(q) || tags.includes(q);
+            card.style.display = match ? '' : 'none';
+            if(match) anyVisible = true;
+          });
+          const noResults = document.getElementById('noResults');
+          if(noResults) noResults.style.display = anyVisible ? 'none' : '';
+        }
+        if(searchInput) searchInput.addEventListener('input', filterGames);
+
+        /*******************************
+         * Player embed + variants (for host fallbacks)
+         *******************************/
+        const FNF_VARIANTS = [
+          { name: 'Whitty Mod', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/474.html' },
+          { name: 'B Side Mod', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/475.html' },
+          { name: 'Hex Mod', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/476.html' },
+          { name: 'Miku Mod', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/477.html' },
+          { name: 'Mid-Fight Masses Mod', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/480.html' },
+          { name: 'Tricky Mod', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/481.html' },
+        ];
+        const SLOPE_VARIANTS = [
+          { name: 'Slope (OG)', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/storage/ag/g/slope/' },
+          { name: 'Slope 2', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/storage/ag/g/slope2/' }
+        ];
+        const FNAF_VARIANTS = [
+          { name: 'FNAF 2', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/39.html' },
+          { name: 'FNAF 3', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/40.html' },
+          { name: 'FNAF 4', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/41.html' },
+          { name: 'FNAF SL', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/185.html' },
+          { name: 'FNAF PIZZA SIMULATOR', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/191.html' },
+          { name: 'FNAF UCM', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/192.html' },
+          { name: 'FNAF WORLD', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/190.html' }
+        ];
+
+        // Granny variants
+        const GRANNY_VARIANTS = [
+          { name: 'Granny 2', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/125.html' },
+          { name: 'Granny 3 ', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/126.html' }
+        ];
+
+        // Kindergarten variants
+        const KINDERGARTEN_VARIANTS = [
+          { name: 'Kindergarten 2', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/446.html' },
+          { name: 'Kindergarten 3', url: 'https://d.dns1.6brothersimports.com.cdn.cloudflare.net/pages/other/interpreter/index.html?url=https://cdn.jsdelivr.net/gh/gn-math/html@main/501.html' }
+        ];
+
+        const frameHost = document.getElementById('frameHost');
+        const playerEl = document.getElementById('player');
+        const fnfVersionsEl = document.getElementById('fnfVersions');
+        const returnBtn = document.getElementById('returnBtn');
+        const fsBtn = document.getElementById('fsBtn');
+        let currentIframe = null;
+        let currentOriginalUrl = null;
+        let currentMarkedBtn = null;
+        let currentTimer = null;
+        let currentLoadingEl = null;
+
+        function makeIframe(noSandbox = false){
+          const iframe = document.createElement('iframe');
+          iframe.className = 'player-iframe';
+          if (!noSandbox) {
+            iframe.setAttribute('sandbox', "allow-scripts allow-forms allow-same-origin allow-popups allow-modals allow-top-navigation-by-user-activation");
+          }
+          iframe.setAttribute('allowfullscreen','');
+          iframe.setAttribute('title','Game player');
+          iframe.style.width='100%';
+          iframe.style.height='100%';
+          iframe.style.border='0';
+          return iframe;
+        }
+        function cleanupEmbed(){
+          try{
+            if(currentTimer){ clearTimeout(currentTimer); currentTimer = null; }
+            if(currentLoadingEl && currentLoadingEl.parentNode){ currentLoadingEl.parentNode.removeChild(currentLoadingEl); currentLoadingEl = null; }
+            if(currentIframe){
+              try{
+                if(currentIframe._lev_onload && currentIframe.removeEventListener){
+                  try{ currentIframe.removeEventListener('load', currentIframe._lev_onload); }catch(e){}
+                }
+              }catch(e){}
+              if(currentIframe.parentNode) currentIframe.parentNode.removeChild(currentIframe);
+              currentIframe = null;
+            }
+          }catch(e){ console.warn('[lev] cleanupEmbed', e); }
+        }
+        function openPlayer(){ if(playerEl){ playerEl.classList.add('active'); playerEl.setAttribute('aria-hidden','false'); } }
+        function closePlayer(){ cleanupEmbed(); hideVariants(); if(playerEl){ playerEl.classList.remove('active'); playerEl.setAttribute('aria-hidden','true'); } }
+
+        function showVariants(kind, originalUrl){
+          if(!fnfVersionsEl) return;
+          fnfVersionsEl.innerHTML = '';
+          fnfVersionsEl.style.display = '';
+          currentOriginalUrl = originalUrl;
+
+          const goBackBtn = document.createElement('button');
+          goBackBtn.className = 'fnf-go-back';
+          goBackBtn.textContent = 'Go back to original';
+          goBackBtn.addEventListener('click', (e)=> {
+            e.stopPropagation();
+            if(!currentOriginalUrl) return;
+            embedUrl(currentOriginalUrl, 'Original');
+            if(currentMarkedBtn){
+              currentMarkedBtn.textContent = currentMarkedBtn.dataset.variantNameFallback || currentMarkedBtn.dataset.variantName;
+              currentMarkedBtn.classList.remove('original');
+              delete currentMarkedBtn.dataset.original;
+              delete currentMarkedBtn.dataset.originalUrl;
+              currentMarkedBtn = null;
+            }
+            fnfVersionsEl.scrollTop = 0;
+          });
+          fnfVersionsEl.appendChild(goBackBtn);
+
+          const list = (kind === 'fnf') ? FNF_VARIANTS
+                     : (kind === 'slope') ? SLOPE_VARIANTS
+                     : (kind === 'fnaf') ? FNAF_VARIANTS
+                     : (kind === 'granny') ? GRANNY_VARIANTS
+                     : (kind === 'kindergarten') ? KINDERGARTEN_VARIANTS
+                     : [];
+
+          list.forEach(v=>{
+            const btn = document.createElement('button');
+            btn.textContent = v.name;
+            btn.dataset.variantUrl = v.url;
+            btn.dataset.variantName = v.name;
+            btn.addEventListener('click', (e)=> {
+              e.stopPropagation();
+              embedUrl(v.url, v.name);
+              if(currentMarkedBtn && currentMarkedBtn !== btn){
+                currentMarkedBtn.textContent = currentMarkedBtn.dataset.variantNameFallback || currentMarkedBtn.dataset.variantName;
+                currentMarkedBtn.classList.remove('original');
+                delete currentMarkedBtn.dataset.original;
+                delete currentMarkedBtn.dataset.originalUrl;
+                currentMarkedBtn = null;
+              }
+              btn.dataset.original = '1';
+              btn.dataset.originalUrl = currentOriginalUrl;
+              btn.dataset.variantNameFallback = v.name;
+              btn.textContent = 'Original';
+              btn.classList.add('original');
+              currentMarkedBtn = btn;
+            });
+            fnfVersionsEl.appendChild(btn);
+          });
+        }
+
+        function hideVariants(){
+          if(!fnfVersionsEl) return;
+          fnfVersionsEl.style.display = 'none';
+          fnfVersionsEl.innerHTML = '';
+          currentOriginalUrl = null;
+          currentMarkedBtn = null;
+        }
+
+        // Enhanced embedUrl with loading UI, fallback & optional retry without sandbox
+        function embedUrl(url, title){
+          if(!frameHost) return;
+          cleanupEmbed();
+
+          const loading = document.createElement('div');
+          loading.className = 'player-loading';
+          loading.innerHTML = `<div style="font-weight:700">${title || 'Game'}</div><div style="font-size:13px;color:var(--muted)">Loading…</div>`;
+          frameHost.appendChild(loading);
+          currentLoadingEl = loading;
+
+          function showFallback(reason){
+            if(!currentLoadingEl) return;
+            currentLoadingEl.innerHTML = '';
+            const msg = document.createElement('div');
+            msg.style.textAlign = 'center';
+            msg.innerHTML = `<div style="font-weight:700">Unable to embed</div><div style="font-size:13px;color:var(--muted);margin-top:6px">${reason || 'The remote site may block framing.'}</div>`;
+            currentLoadingEl.appendChild(msg);
+
+            const openBtn = document.createElement('button');
+            openBtn.textContent = 'Open in new tab';
+            openBtn.addEventListener('click', ()=> {
+              window.open(url, '_blank', 'noopener');
+            });
+            currentLoadingEl.appendChild(openBtn);
+
+            const retryBtn = document.createElement('button');
+            retryBtn.style.marginLeft = '8px';
+            retryBtn.textContent = 'Retry without sandbox';
+            retryBtn.addEventListener('click', ()=> {
+              cleanupEmbed();
+              currentLoadingEl = null;
+              attemptEmbed(url, true);
+            });
+            currentLoadingEl.appendChild(retryBtn);
+          }
+
+          function attemptEmbed(targetUrl, noSandbox = false){
+            cleanupEmbed();
+            if(!currentLoadingEl){
+              const l = document.createElement('div');
+              l.className = 'player-loading';
+              l.innerHTML = `<div style="font-weight:700">${title || 'Game'}</div><div style="font-size:13px;color:var(--muted)">Loading…</div>`;
+              frameHost.appendChild(l);
+              currentLoadingEl = l;
+            }
+
+            currentIframe = makeIframe(noSandbox);
+            let didLoad = false;
+            const onload = ()=> {
+              didLoad = true;
+              if(currentTimer){ clearTimeout(currentTimer); currentTimer = null; }
+              try{ if(currentLoadingEl && currentLoadingEl.parentNode) currentLoadingEl.parentNode.removeChild(currentLoadingEl); }catch(e){}
+              currentLoadingEl = null;
+              setTimeout(()=> window.dispatchEvent(new Event('resize')), 50);
+            };
+            currentIframe._lev_onload = onload;
+            try {
+              currentIframe.addEventListener('load', onload, { once:true });
+            } catch(e) {
+              try { currentIframe.addEventListener('load', onload); } catch(_) {}
+            }
+
+            frameHost.appendChild(currentIframe);
+            openPlayer();
+
+            try{
+              currentIframe.src = targetUrl;
+            }catch(e){
+              console.warn('[lev] set src failed', e);
+              showFallback('Failed to set iframe src.');
+              return;
+            }
+
+            currentTimer = setTimeout(()=>{
+              if(!didLoad){
+                try{ if(currentIframe && currentIframe.removeEventListener){ currentIframe.removeEventListener('load', onload); } }catch(e){}
+                showFallback('No load event detected (embedding may be blocked).');
+              }
+            }, 9000);
+          }
+
+          attemptEmbed(url, false);
+        }
+
+        /*******************************
+         * Proxy buttons (Cloudflare + Transparent) + Alt Hosts
+         *
+         * - Transparent Luminal OS / Pete Proxy open using embedUrl
+         * - Alt Hosts (BOREDOM, Platinum Proxy, Equinnox, Gn Math, etc.) open using embedUrl in the overlay iframe
+         * - Buttons are placed inside their container so they remain within the box
+         *******************************/
+        const CLOUD_FLARE_PROXY = 'https://sealiee.shop.cdn.cloudflare.net/';
+        const PETE_PROXY = 'https://yoyo.interluxvs.com/static/';
+        const BOREDOM_URL = 'https://https://playernation.canalspa.cl//';
+        const PLATINUM_URL = 'https://platinum.sylomc.net.cdn.cloudflare.net/@';
+        const Equinnox_URL = 'https://mathworks.kennesawcommons.com/';
+        const GN_MATH_URL = 'https://s3.amazonaws.com/prageru-server/mathematics.html';
+        const VOID_URL = 'https://nahidontneed.help/';
+        const PETEZAH_URL = 'https://script.google.com/macros/s/AKfycbzvtideBfZk06tS34b7Y2K_VNsB_XdG7l7j9fEtEhRKFzIQjjEzBVhnjoT48RfHvtrvdQ/exec';
+        const OVERCLOAKED_URL = 'https://eyd7pydh.beanweb.qzz.io.cdn.cloudflare.net/';
+
+        // Luminal and other buttons
+        const luminalBtn = document.getElementById('transparentLuminal');
+        const peteBtn = document.getElementById('transparentPete');
+        const BOREDOMBtn = document.getElementById('hostDemon'); // reused id hostDemon for BOREDOM
+        const platinumBtn = document.getElementById('hostReds'); // reused id hostReds for Platinum Proxy
+        const EquinnoxBtn = document.getElementById('hostFern'); // reused id hostFern for Equinnox
+        const gnBtn = document.getElementById('hostGnMath');
+        const voidBtn = document.getElementById('hostVoid');
+        const petezahBtn = document.getElementById('hostPetezah');
+        const overcloakedBtn = document.getElementById('hostOvercloaked');
+
+        if(luminalBtn){
+          luminalBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(LUMINAL_URL, 'Luminal OS');
+            hideVariants();
+          });
+        }
+
+        if(BOREDOMBtn){
+          BOREDOMBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(BOREDOM_URL, 'BOREDOM');
+            hideVariants();
+          });
+        }
+
+        if(platinumBtn){
+          platinumBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(PLATINUM_URL, 'Platinum Proxy');
+            hideVariants();
+          });
+        }
+
+        if(EquinnoxBtn){
+          EquinnoxBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(Equinnox_URL, 'Equinnox');
+            hideVariants();
+          });
+        }
+
+        if(peteBtn){
+          peteBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(PETE_PROXY, 'Pete Proxy');
+            hideVariants();
+          });
+        }
+
+        if(gnBtn){
+          gnBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(GN_MATH_URL, 'Gn Math');
+            hideVariants();
+          });
+        }
+
+        if(voidBtn){
+          voidBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(VOID_URL, 'Vapor');
+            hideVariants();
+          });
+        }
+
+        if(petezahBtn){
+          petezahBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(PETEZAH_URL, 'Petezah Lite');
+            hideVariants();
+          });
+        }
+
+        if(overcloakedBtn){
+          overcloakedBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            embedUrl(OVERCLOAKED_URL, 'Overcloaked');
+            hideVariants();
+          });
+        }
+
+        // wire play buttons (cards)
+        function onPlayButtonClick(e){
+          const btn = e.currentTarget;
+          if(!btn) return;
+          const url = btn.dataset.url;
+          const title = btn.dataset.title || 'Game';
+          const variants = btn.dataset.variants || (btn.closest && btn.closest('.card') && btn.closest('.card').dataset.variants);
+          embedUrl(url, title);
+          if(variants){
+            showVariants(variants, url);
+          } else {
+            hideVariants();
+          }
+        }
+
+        // delegate click for .play
+        document.addEventListener('click', (ev)=>{
+          const targetEl = (ev.target instanceof Element) ? ev.target : null;
+          const p = targetEl ? targetEl.closest('.play') : null;
+          if(p){
+            ev.preventDefault();
+            onPlayButtonClick({ currentTarget: p });
+          }
+        });
+
+        // ensure search and filtering works on initial load
+        filterGames();
+
+        // player controls
+        if(returnBtn){
+          returnBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            closePlayer();
+          });
+        }
+
+        if(fsBtn){
+          fsBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            let iframe = currentIframe || (frameHost ? frameHost.querySelector('iframe') : null);
+            if(!iframe){
+              try { alert('No active player to fullscreen.'); } catch(_) {}
+              return;
+            }
+            const doRequest = (el) => {
+              const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+              if(!req) return Promise.reject(new Error('requestFullscreen not available'));
+              return Promise.resolve().then(()=> req.call(el));
+            };
+
+            if(document.fullscreenElement){
+              (document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen || (()=>Promise.resolve()))
+                .call(document).catch(()=>{});
+              return;
+            }
+
+            doRequest(iframe).catch((err)=>{
+              const parent = iframe.parentElement || iframe;
+              return doRequest(parent).catch((err2)=>{
+                console.warn('Fullscreen failed:', err, err2);
+                try {
+                  if(confirm('Unable to enter fullscreen. Open the game in a new tab instead?')){
+                    window.open(iframe.src || iframe.getAttribute('srcdoc') || '', '_blank', 'noopener');
+                  }
+                } catch(_) {}
+              });
+            });
+          });
+        }
+
+        document.addEventListener('keydown', (ev)=>{
+          if(ev.key === 'Escape'){
+            if(playerEl && playerEl.classList.contains('active')){
+              closePlayer();
+            }
+          }
+        });
+
+        if (playerEl) {
+          playerEl.addEventListener('click', (e) => {
+            if (e.target === playerEl) {
+              closePlayer();
+            }
+          });
+        }
+
+        // expose quick helpers for testing
+        window._lev = {
+          showTab,
+          embedUrl,
+          startParticles,
+          stopParticles
+        };
+      })();
+    </script>
+  </body>
+</html>
